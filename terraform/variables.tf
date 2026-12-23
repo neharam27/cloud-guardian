@@ -81,6 +81,17 @@ variable "digest_weekday" {
   }
 }
 
+variable "history_retention_days" {
+  description = "Delete saved scans (used by the dashboard) after this many days."
+  type        = number
+  default     = 365
+
+  validation {
+    condition     = var.history_retention_days >= 1
+    error_message = "history_retention_days must be 1 or greater."
+  }
+}
+
 variable "log_retention_days" {
   description = "CloudWatch Logs retention for the scanner Lambda."
   type        = number

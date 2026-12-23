@@ -1,9 +1,10 @@
 """Lambda entry point: run the scanners, track findings over time, email what changed.
 
 Read-only with respect to your infrastructure: nothing here modifies or deletes any
-AWS resource. The only things it writes are its own findings history (DynamoDB), one-time
-approval links for the clean-up flow (DynamoDB), and the notification (SNS). Acting on a
-link is done by other functions, which this one cannot call.
+AWS resource. The only things it writes are its own findings history (DynamoDB), a copy of
+each scan for the dashboard (S3), one-time approval links for the clean-up flow (DynamoDB),
+and the notification (SNS). Acting on a link is done by other functions, which this one
+cannot call.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from typing import Any
 
 import boto3
 
+import history
 from findings_store import FindingStore, ScanDiff, finding_key
 from remediation import ebs_delete
 from remediation.approvals import ApprovalStore
@@ -27,6 +29,14 @@ logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 MAX_ITEMS_IN_REPORT = 50
+
+# Every check that run_scanners runs, so that a saved scan can say which ones failed.
+CHECK_NAMES = (
+    ebs_unattached.CHECK_NAME,
+    eip_unassociated.CHECK_NAME,
+    snapshots_old.CHECK_NAME,
+    ec2_stopped.CHECK_NAME,
+)
 
 
 def error_label(exc: Exception) -> str:
@@ -220,6 +230,16 @@ def lambda_handler(event: dict[str, Any] | None, context: Any) -> dict[str, Any]
 
     for finding in findings:
         logger.info(json.dumps(finding.to_dict(), default=str))
+
+    # Keep a copy of this scan for the dashboard. A failure is reported, nothing more.
+    history_bucket = os.environ.get("HISTORY_BUCKET")
+    if history_bucket:
+        try:
+            record = history.build_record(findings, CHECK_NAMES, succeeded, region, now)
+            history.save(boto3.client("s3", region_name=region), history_bucket, record)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Could not save the scan history")
+            errors.append(f"scan-history: {error_label(exc)}")
 
     # Track history. If the store breaks, fall back to reporting everything rather
     # than going quiet: a broken history must never hide waste.

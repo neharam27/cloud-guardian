@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>Cloud Guardian</title>
+<style>
+:root{color-scheme:light dark;
+  --surface:light-dark(#fff,#191919);--plane:light-dark(#f4f4f4,#0b0b0b);
+  --ink:light-dark(#191919,#efefef);--ink2:light-dark(#5c5c5c,#a6a6a6);
+  --grid:light-dark(#e7e7e7,#303030);--axis:light-dark(#c2c2c2,#474747);
+  --s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);
+  --s4:light-dark(#f2a600,#d28e05);--s5:light-dark(#ee7fac,#e24d8b);--s6:light-dark(#008a17,#0aac23);
+  --s7:light-dark(#6a4ce2,#9887ef);--s8:light-dark(#ec4647,#eb6263);
+  --warning:#fbb315;--serious:#f18a59;--critical:#dc3c3d;
+  --link:light-dark(#1b64be,#6aabf1)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--surface);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(16px,calc((100vw - 1200px)/2))}
+.plane{background:var(--plane)}
+h1,h2,p,dl,dd{margin:0}
+h1{font-size:clamp(34px,5.4vw,60px);line-height:1.05;font-weight:700;letter-spacing:-.025em;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;letter-spacing:-.01em}
+a{color:var(--link)}
+.muted{color:var(--ink2)}
+.small{font-size:14px}
+.num{font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:space-between;padding:14px max(16px,calc((100vw - 1200px)/2));border-bottom:1px solid var(--grid)}
+header b{font-size:18px}
+.notice{padding:12px max(16px,calc((100vw - 1200px)/2));background:color-mix(in srgb,var(--warning) 22%,var(--surface));display:flex;gap:10px}
+.sample{background:var(--ink);color:var(--surface)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px clamp(32px,6vw,88px);align-items:center}
+.hero p{margin-top:16px;max-width:46ch}
+.check{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:14px 0}
+.check+.check{border-top:1px solid var(--grid)}
+.check .cost{font-size:22px;font-weight:600;line-height:1.3}
+.check .name{font-size:18px;font-weight:600}
+.bar{grid-column:1/-1;height:12px;margin-top:6px}
+.bar i{display:block;height:100%;min-width:2px;border-radius:0 4px 4px 0}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:end;margin-bottom:20px}
+.head>div{flex:1 1 320px}
+.seg{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden}
+button,select,input{font:inherit;color:inherit;min-height:44px}
+.seg button{border:0;background:none;padding:0 14px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--axis)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+:focus-visible{outline:3px solid var(--s1);outline-offset:2px}
+.seg button:focus-visible{outline-offset:-4px}
+#plot{position:relative}
+#plot svg{display:block;width:100%;height:300px;touch-action:pan-y}
+svg text{fill:var(--ink2);font-size:13px;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin-bottom:10px;font-size:14px}
+.legend span{display:flex;align-items:center;gap:7px}
+.swatch{width:12px;height:12px;border-radius:3px;flex:none}
+#tip{position:absolute;top:0;pointer-events:none;background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:10px 12px;font-size:14px;width:260px;box-shadow:0 4px 16px rgb(0 0 0/.14)}
+#tip div{display:grid;grid-template-columns:14px auto 1fr;gap:8px;align-items:center}
+#tip div i{height:3px;border-radius:2px}
+[hidden]{display:none!important}
+summary{cursor:pointer;padding:10px 0;width:fit-content}
+.scroll{overflow:auto;max-height:360px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:14px;font-weight:500;color:var(--ink2);padding:8px 12px 8px 0;border-bottom:1px solid var(--axis)}
+td{padding:12px 12px 12px 0;border-bottom:1px solid var(--grid);vertical-align:top}
+th.r,td.r{text-align:right;padding-right:0}
+.scroll th,.scroll td{padding:6px 16px 6px 0;font-size:14px;white-space:nowrap}
+.filters{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.filters label{display:grid;gap:4px;font-size:14px;color:var(--ink2);flex:1 1 150px}
+.filters label:first-child{flex-grow:2}
+.filters :is(input,select){font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:0 12px;width:100%}
+.open{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;padding:0;cursor:pointer}
+.open svg{flex:none;width:12px;height:12px;margin-top:7px;stroke:var(--ink2);fill:none;stroke-width:2}
+.open[aria-expanded=true] svg{transform:rotate(90deg)}
+.open strong{display:block;overflow-wrap:anywhere}
+.open:hover strong{text-decoration:underline}
+.sev{display:inline-flex;gap:7px;align-items:center;white-space:nowrap}
+.sev svg{width:14px;height:14px;flex:none}
+tr.has-detail td{border-bottom:0}
+.detail{background:var(--plane);border-radius:8px;padding:18px 20px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px 40px}
+.detail p+p{margin-top:12px}
+dl{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:6px 16px;font-size:15px}
+dt{color:var(--ink2)}dd{overflow-wrap:anywhere}
+.btn{border:1px solid var(--axis);border-radius:8px;background:var(--surface);padding:0 16px;cursor:pointer}
+.empty{padding:32px 0;color:var(--ink2)}
+@media(max-width:760px){
+  .hero,.detail{grid-template-columns:minmax(0,1fr)}
+  #findings thead{display:none}
+  #findings tr{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--grid)}
+  #findings tr.has-detail{border-bottom:0}
+  #findings td{border:0;padding:0}
+  #findings td.wide{grid-column:1/-1}
+  #findings td.type{display:none}
+  #findings td.since::before{content:"First seen ";color:var(--ink2)}
+  dl{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+}
+@media print{.filters,.seg,#more{display:none}}
+</style>
+</head>
+<body>
+<div class="notice sample" id="sample" hidden>Sample data. These resources are made up and belong to no real account.</div>
+<header><b>Cloud Guardian</b><span class="muted" id="when"></span></header>
+<div id="notices"></div>
+<main>
+<section class="band hero">
+  <div><h1 id="headline"></h1><p id="change"></p>
+  <p class="muted small">Estimates from approximate list prices, not billing data. Snapshot costs are upper bounds, so deleting one may save much less.</p></div>
+  <div id="checks"></div>
+</section>
+<section class="band plane" aria-labelledby="trend-h">
+  <div class="head"><div><h2 id="trend-h">Estimated monthly waste over time</h2><p class="muted" id="trend-note"></p></div>
+  <div class="seg" id="ranges" role="group" aria-label="Time range" style="flex:none"></div></div>
+  <div class="legend" id="legend"></div>
+  <div id="plot"><svg id="chart" tabindex="0" role="img" aria-label="Estimated monthly waste per scan. Use the left and right arrow keys to read each day."></svg><div id="tip" role="status" hidden></div></div>
+  <details><summary>Show as a table</summary><div class="scroll" tabindex="0" role="region" aria-label="Scan totals"><table id="scans"></table></div></details>
+</section>
+<section class="band" aria-labelledby="find-h">
+  <div class="head"><div><h2 id="find-h">Findings in the latest scan</h2><p class="muted" id="count" role="status"></p></div></div>
+  <div class="filters">
+    <label for="q">Search ID, tag or detail<input id="q" type="search" autocomplete="off"></label>
+    <label for="f-check">Resource type<select id="f-check"><option value="">All types</option></select></label>
+    <label for="f-sev">Severity<select id="f-sev"><option value="">All severities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+    <label for="f-sort">Sort by<select id="f-sort"><option value="cost">Highest cost</option><option value="new">Newest finding</option><option value="old">Oldest finding</option></select></label>
+  </div>
+  <table id="findings"><thead><tr><th>Resource</th><th>Type</th><th>Severity</th><th>First seen</th><th class="r">Cost per month</th></tr></thead><tbody></tbody></table>
+  <p class="empty" id="none" hidden></p>
+  <button class="btn" id="more" type="button" hidden>Show 50 more</button>
+</section>
+</main>
+<footer class="band plane small muted">Read-only: this page cannot change anything in AWS. Clean-up links are only ever sent by email. To stop reporting a resource, tag it <code>guardian:ignore=true</code>.</footer>
+<script type="application/json" id="data">__DASHBOARD_DATA__</script>
+<script>
+{
+// Resource IDs, tags and descriptions are untrusted: they only ever reach the page as text.
+const $ = id => document.getElementById(id);
+const D = JSON.parse($('data').textContent);
+const NS = 'http://www.w3.org/2000/svg';
+const fill = (node, attrs, kids) => {
+  for (const [k, v] of Object.entries(attrs || {})) if (v !== false && v != null) node.setAttribute(k, v === true ? '' : v);
+  node.append(...kids.flat().filter(k => k != null));
+  return node;
+};
+const h = (tag, attrs, ...kids) => fill(document.createElement(tag), attrs, kids);
+const s = (tag, attrs, ...kids) => fill(document.createElementNS(NS, tag), attrs, kids);
+const usd = n => n.toLocaleString('en-US', {style: 'currency', currency: 'USD'});
+const usd0 = n => n.toLocaleString('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: n && n < 10 ? 2 : 0});
+const date = (d, o = {day: 'numeric', month: 'short', year: 'numeric'}) => new Date(d).toLocaleDateString('en-GB', o);
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+const KNOWN = {
+  'ebs-unattached-volume': ['Unattached volumes', id => `VolumeDetails:volumeId=${id}`],
+  'eip-unassociated': ['Unused Elastic IPs', id => `ElasticIpDetails:AllocationId=${id}`],
+  'ebs-old-snapshot': ['Old snapshots', id => `SnapshotDetails:snapshotId=${id}`],
+  'ec2-long-stopped-instance': ['Stopped instances', id => `InstanceDetails:instanceId=${id}`],
+};
+const inData = [...new Set(D.scans.flatMap(x => x.checks.map(c => c.check)))];
+// Fixed order, so a check keeps its colour whatever the data holds.
+const checks = [...Object.keys(KNOWN), ...inData.filter(c => !KNOWN[c]).sort()];
+const label = c => KNOWN[c]?.[0] ?? c;
+const colour = c => { const i = checks.indexOf(c); return i < 8 ? `var(--s${i + 1})` : 'var(--ink2)'; };
+const checkOf = (scan, name) => scan.checks.find(c => c.check === name);
+const costOf = (scan, name) => checkOf(scan, name)?.estimated_monthly_waste_usd ?? 0;
+const failedIn = scan => scan.checks.filter(c => c.status !== 'ok').map(c => c.check);
+
+const latest = D.scans.at(-1);
+const total = latest.estimated_monthly_waste_usd;
+const failed = failedIn(latest);
+
+// ---- Header, notices and headline
+$('sample').hidden = !D.is_sample;
+$('when').textContent = `${D.region} · last scan ${new Date(latest.started_at).toLocaleString('en-GB', {dateStyle: 'medium', timeStyle: 'short'})}`;
+const notice = text => $('notices').append(h('div', {class: 'notice', role: 'alert'}, text));
+if (failed.length) notice(`The latest scan is incomplete. These checks failed, so their findings are missing: ${failed.map(label).join(', ')}. See CloudWatch Logs.`);
+const staleDays = Math.floor((Date.now() - new Date(latest.started_at)) / 864e5);
+if (staleDays >= 2) notice(`The last scan shown is ${staleDays} days old. Rebuild this page. If it stays old, check that the daily scan is still running.`);
+
+$('headline').textContent = D.findings.length
+  ? `${failed.length ? 'At least about' : 'About'} ${usd0(total)} a month looks wasted`
+  : failed.length ? 'No waste found, but the scan is incomplete' : 'No waste found';
+if (D.changes) {
+  const {new: n, gone: g} = D.changes;
+  $('change').textContent = `${plural(D.findings.length, 'finding')}. Since the previous scan: ${n} new, ${g} no longer reported.`;
+} else $('change').textContent = `${plural(D.findings.length, 'finding')}. This is the first scan shown.`;
+
+const maxCheck = Math.max(...checks.map(c => costOf(latest, c)), .01);
+for (const c of checks) {
+  const r = checkOf(latest, c);
+  if (!r) continue;
+  const ok = r.status === 'ok';
+  $('checks').append(h('div', {class: 'check'},
+    h('span', {class: 'name'}, label(c)), h('span', {class: 'cost'}, ok ? usd(r.estimated_monthly_waste_usd) : 'Unknown'),
+    h('span', {class: 'muted small'}, ok ? plural(r.finding_count, 'finding') : 'This check failed'), h('span', {class: 'muted small'}, 'per month'),
+    h('div', {class: 'bar'}, ok && r.finding_count ? h('i', {style: `width:${costOf(latest, c) / maxCheck * 100}%;background:${colour(c)}`}) : null)));
+}
+
+// ---- Trend
+// One column per local calendar day: the day's last complete scan, or its last scan if none is.
+const DAY = 864e5;
+const dayNo = iso => { const d = new Date(iso); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); };
+const byDay = new Map();
+for (const x of D.scans) {
+  const k = dayNo(x.started_at), old = byDay.get(k);
+  if (!old || x.status === 'complete' || old.status !== 'complete') byDay.set(k, x);
+}
+const lastDay = dayNo(latest.started_at), firstDay = Math.min(...byDay.keys());
+const span = lastDay - firstDay + 1;
+const dayDate = (k, o) => date(k * DAY, {timeZone: 'UTC', day: 'numeric', month: 'short', ...o});
+let range = Math.min(30, span), active = null, geo = null;
+
+const ranges = [7, 30, 90].filter(n => n < span);
+for (const n of [...ranges, span]) {
+  const b = h('button', {type: 'button', 'aria-pressed': String(n === range)}, n === span ? 'All' : `${n} days`);
+  b.onclick = () => {
+    range = n; active = null;
+    for (const o of $('ranges').children) o.setAttribute('aria-pressed', String(o === b));
+    draw();
+  };
+  $('ranges').append(b);
+}
+$('ranges').hidden = !ranges.length;
+
+const shown = checks.filter(c => D.scans.some(x => checkOf(x, c)));
+$('legend').append(...shown.map(c => h('span', {}, h('i', {class: 'swatch', style: `background:${colour(c)}`}), label(c))));
+if (D.scans.some(x => x.status !== 'complete')) $('legend').append(h('span', {}, h('b', {}, '!'), 'Incomplete scan, total too low'));
+
+const niceStep = max => {
+  const raw = Math.max(max, 1) / 4, p = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10].find(m => m * p >= raw) * p;
+};
+function draw() {
+  const svg = $('chart'), W = svg.clientWidth, H = 300, L = 52, T = 22, B = 28;
+  if (!W) return;
+  const start = lastDay - range + 1, days = [...byDay.keys()].filter(k => k >= start);
+  const step = niceStep(Math.max(...days.map(k => byDay.get(k).estimated_monthly_waste_usd)));
+  const top = Math.ceil(Math.max(...days.map(k => byDay.get(k).estimated_monthly_waste_usd), step) / step) * step;
+  const slot = (W - L) / range, bw = Math.min(24, Math.max(1, slot - (slot > 5 ? 2 : 1)));
+  const y = v => T + (H - T - B) * (1 - v / top), x = k => L + (k - start + .5) * slot;
+  geo = {start, slot, L, W, days};
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.replaceChildren();
+  for (let v = 0; v <= top + step / 2; v += step) svg.append(
+    s('line', {x1: L, x2: W, y1: y(v), y2: y(v), stroke: v ? 'var(--grid)' : 'var(--axis)'}),
+    s('text', {x: L - 8, y: y(v) + 4, 'text-anchor': 'end'}, usd0(v)));
+  const every = Math.max(1, Math.ceil(range / Math.max(2, Math.floor((W - L) / 90))));
+  for (let k = lastDay; k >= start; k -= every) {
+    const edge = x(k) > W - 24;
+    if (x(k) - 20 > L - 10) svg.append(s('text', {x: edge ? W : x(k), y: H - 6, 'text-anchor': edge ? 'end' : 'middle'}, dayDate(k)));
+  }
+  for (const k of days) {
+    const scan = byDay.get(k), partial = scan.status !== 'complete';
+    const parts = shown.filter(c => costOf(scan, c) > 0), g = s('g', {'data-k': k, opacity: partial ? .45 : 1});
+    let sum = 0;
+    parts.forEach((c, i) => {
+      const y0 = y(sum); sum += costOf(scan, c);
+      const isTop = i === parts.length - 1, y1 = y(sum), hgt = Math.max(1, y0 - y1 - (i ? 2 : 0));
+      const b = y1 + hgt, r = isTop ? Math.min(4, bw / 2, hgt) : 0, l = x(k) - bw / 2;
+      g.append(s('path', {fill: colour(c), d: `M${l},${b}V${y1 + r}Q${l},${y1} ${l + r},${y1}H${l + bw - r}Q${l + bw},${y1} ${l + bw},${y1 + r}V${b}Z`}));
+    });
+    svg.append(g);
+    if (partial) svg.append(s('text', {x: x(k), y: y(sum) - 5, 'text-anchor': 'middle', style: 'font-weight:700;fill:var(--ink)'}, '!'));
+  }
+  const full = days.map(k => byDay.get(k)).filter(o => o.status === 'complete');
+  const base = full[0];
+  const note = $('trend-note');
+  if (failed.length) note.textContent = 'The latest scan is incomplete, so its total cannot be compared with earlier ones.';
+  else if (!base || base === latest || full.length < 2) note.textContent = 'There is no earlier complete scan in this range to compare with.';
+  else {
+    const d = total - base.estimated_monthly_waste_usd;
+    note.textContent = Math.abs(d) < .005 ? `Unchanged since ${date(base.started_at)}.` : `${d > 0 ? 'Up' : 'Down'} ${usd(Math.abs(d))} a month since ${date(base.started_at)}.`;
+  }
+  show();
+}
+function show() {
+  const tip = $('tip'), svg = $('chart');
+  for (const g of svg.querySelectorAll('g')) g.style.filter = active != null && +g.dataset.k === active ? 'brightness(.8)' : '';
+  svg.querySelector('.cross')?.remove();
+  tip.hidden = active == null;
+  if (active == null) return;
+  const scan = byDay.get(active), cx = geo.L + (active - geo.start + .5) * geo.slot;
+  svg.append(s('line', {class: 'cross', x1: cx, x2: cx, y1: 8, y2: 272, stroke: 'var(--axis)', 'pointer-events': 'none'}));
+  tip.replaceChildren(h('strong', {}, `${usd(scan.estimated_monthly_waste_usd)} a month`), h('p', {class: 'muted'}, dayDate(active, {year: 'numeric'})),
+    ...shown.slice().reverse().map(c => {
+      const r = checkOf(scan, c);
+      return h('div', {}, h('i', {style: `background:${colour(c)}`}), h('b', {class: 'num'}, !r ? 'Not run' : r.status === 'ok' ? usd(r.estimated_monthly_waste_usd) : 'Failed'), h('span', {class: 'muted'}, label(c)));
+    }));
+  const w = 260;
+  tip.style.left = `${Math.max(0, cx + 14 + w > geo.W ? Math.max(0, cx - w - 14) : cx + 14)}px`;
+}
+const nearest = px => geo.days.reduce((a, k) => {
+  const d = Math.abs(geo.L + (k - geo.start + .5) * geo.slot - px);
+  return d < a[1] ? [k, d] : a;
+}, [null, Infinity])[0];
+const svgEl = $('chart');
+svgEl.onpointermove = svgEl.onpointerdown = e => { active = nearest(e.clientX - svgEl.getBoundingClientRect().left); show(); };
+svgEl.onpointerleave = svgEl.onblur = () => { active = null; show(); };
+svgEl.onkeydown = e => {
+  if (e.key === 'Escape') { active = null; return show(); }
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  const ks = geo.days, i = active == null ? ks.length : ks.indexOf(active) + (e.key === 'ArrowLeft' ? -1 : 1);
+  active = ks[Math.max(0, Math.min(ks.length - 1, i))];
+  show();
+};
+const chartSize = new ResizeObserver(draw);
+chartSize.observe($('plot'));
+
+$('scans').append(h('thead', {}, h('tr', {}, h('th', {}, 'Scan'), h('th', {}, 'Status'), ...shown.map(c => h('th', {class: 'r'}, label(c))), h('th', {class: 'r'}, 'Total per month'))),
+  h('tbody', {}, D.scans.slice().reverse().map(x => h('tr', {},
+    h('td', {}, new Date(x.started_at).toLocaleString('en-GB', {dateStyle: 'medium', timeStyle: 'short'})),
+    h('td', {}, x.status === 'complete' ? 'Complete' : 'Incomplete'),
+    ...shown.map(c => { const r = checkOf(x, c); return h('td', {class: 'r num'}, !r ? 'Not run' : r.status === 'ok' ? usd(r.estimated_monthly_waste_usd) : 'Failed'); }),
+    h('td', {class: 'r num'}, usd(x.estimated_monthly_waste_usd))))));
+
+// ---- Findings
+const SEV = {
+  high: ['High', 'var(--critical)', 'M8 1 15 14H1Z'],
+  medium: ['Medium', 'var(--warning)', 'M8 1 15 8 8 15 1 8Z'],
+  low: ['Low', 'var(--axis)', 'M8 2a6 6 0 1 0 .01 0Z'],
+};
+const severity = v => { const [t, c, d] = SEV[v] ?? [v, 'var(--axis)', SEV.low[2]]; return h('span', {class: 'sev'}, s('svg', {viewBox: '0 0 16 16', 'aria-hidden': 'true'}, s('path', {d, fill: c})), t); };
+const words = k => { const t = k.replaceAll('_', ' ').replace(/\bgib\b/, 'GiB').replace(/ days$/, ' (days)').replace(/\bid(s?)\b/, 'ID$1').replace(/\bip\b/, 'IP'); return t[0].toUpperCase() + t.slice(1); };
+const value = v => v == null ? 'Not reported' : v === true ? 'Yes' : v === false ? 'No'
+  : Array.isArray(v) ? v.join(', ') || 'None'
+  : typeof v === 'object' ? Object.entries(v).map(([a, b]) => `${a}=${b}`).join(', ') || 'None'
+  : /^\d{4}-\d\d-\d\dT/.test(v) ? date(v) : String(v);
+const haystack = new Map(D.findings.map(f => [f, `${f.resource_id} ${f.summary} ${JSON.stringify(f.evidence)} ${Object.entries(f.evidence.tags ?? {}).map(t => t.join('=')).join(' ')}`.toLowerCase()]));
+const opened = new Set();
+let limit = 50;
+
+for (const c of checks) if (D.findings.some(f => f.check === c)) $('f-check').append(h('option', {value: c}, label(c)));
+
+function detail(f) {
+  const target = KNOWN[f.check]?.[1](encodeURIComponent(f.resource_id)), r = encodeURIComponent(f.region);
+  return h('div', {class: 'detail'},
+    h('div', {}, h('p', {}, h('strong', {}, 'What to do')), h('p', {}, f.recommendation),
+      target && !D.is_sample ? h('p', {}, h('a', {href: `https://${r}.console.aws.amazon.com/ec2/home?region=${r}#${target}`, target: '_blank', rel: 'noopener noreferrer'}, 'Open in the AWS console')) : null),
+    h('dl', {}, Object.entries(f.evidence).flatMap(([k, v]) => [h('dt', {}, words(k)), h('dd', {}, value(v))])));
+}
+function list() {
+  const q = $('q').value.trim().toLowerCase(), c = $('f-check').value, v = $('f-sev').value, sort = $('f-sort').value;
+  const rows = D.findings.filter(f => (!c || f.check === c) && (!v || f.severity === v) && haystack.get(f).includes(q));
+  const cost = (a, b) => b.estimated_monthly_cost_usd - a.estimated_monthly_cost_usd, seen = (a, b) => a.first_seen < b.first_seen ? -1 : a.first_seen > b.first_seen ? 1 : 0;
+  rows.sort(sort === 'cost' ? cost : sort === 'new' ? (a, b) => seen(b, a) || cost(a, b) : (a, b) => seen(a, b) || cost(a, b));
+  const body = $('findings').tBodies[0];
+  body.replaceChildren(...rows.slice(0, limit).flatMap(f => {
+    const isOpen = opened.has(f), name = f.evidence.tags?.Name;
+    const btn = h('button', {class: 'open', type: 'button', 'aria-expanded': String(isOpen)}, s('svg', {viewBox: '0 0 12 12', 'aria-hidden': 'true'}, s('path', {d: 'M4 1l5 5-5 5'})),
+      h('span', {}, h('strong', {}, name ? `${name} (${f.resource_id})` : f.resource_id), h('span', {class: 'muted small'}, f.summary)));
+    btn.onclick = () => {
+      isOpen ? opened.delete(f) : opened.add(f);
+      const i = [...body.querySelectorAll('.open')].indexOf(btn);
+      list();
+      body.querySelectorAll('.open')[i].focus();
+    };
+    // The history starts somewhere: anything in its first scan may be older than that.
+    const since = f.first_seen === D.scans[0].started_at ? `${date(f.first_seen)} or earlier` : date(f.first_seen);
+    const row = h('tr', {class: isOpen ? 'has-detail' : null}, h('td', {class: 'wide'}, btn), h('td', {class: 'type'}, label(f.check)), h('td', {}, severity(f.severity)), h('td', {class: 'since'}, since), h('td', {class: 'r num'}, usd(f.estimated_monthly_cost_usd)));
+    return isOpen ? [row, h('tr', {}, h('td', {class: 'wide', colspan: 5}, detail(f)))] : [row];
+  }));
+  const sum = rows.reduce((t, f) => t + f.estimated_monthly_cost_usd, 0);
+  $('count').textContent = !D.findings.length ? '' : rows.length === D.findings.length ? 'Select a finding to see the evidence and what to do.' : `${rows.length} of ${plural(D.findings.length, 'finding')}, ${usd(sum)} a month.`;
+  $('findings').hidden = !rows.length;
+  $('none').hidden = !!rows.length;
+  $('none').textContent = D.findings.length ? 'No findings match these filters.' : 'The latest scan reported no findings.';
+  $('more').hidden = rows.length <= limit;
+}
+for (const id of ['q', 'f-check', 'f-sev', 'f-sort']) $(id).addEventListener('input', () => { limit = 50; list(); });
+$('more').onclick = () => { limit += 50; list(); };
+list();
+}
+</script>
+</body>
+</html>

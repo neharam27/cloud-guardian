@@ -57,6 +57,88 @@ resource "aws_dynamodb_table" "findings" {
   }
 }
 
+# --- Scan history --------------------------------------------------------------
+
+# One small JSON file per scan (see src/history.py), read by the dashboard. `terraform destroy` refuses to delete this bucket
+# while it still holds files, so history is never lost by accident.
+resource "aws_s3_bucket" "history" {
+  # checkov:skip=CKV_AWS_18:Access logging needs a second bucket; overkill for a single-user history bucket.
+  # checkov:skip=CKV_AWS_21:Every scan writes a new, uniquely named file, so there are no overwrites to version.
+  # checkov:skip=CKV_AWS_144:Cross-region replication doubles storage and adds IAM complexity for low-value data.
+  # checkov:skip=CKV_AWS_145:SSE-S3 (AES256) encryption is enabled; a customer-managed KMS key adds cost and key-policy complexity.
+  # checkov:skip=CKV2_AWS_62:Nothing consumes event notifications from this bucket.
+  bucket = "${local.name}-scan-history-${local.account_id}"
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "history" {
+  bucket = aws_s3_bucket.history.id
+
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "history" {
+  bucket = aws_s3_bucket.history.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "history" {
+  bucket = aws_s3_bucket.history.id
+
+  rule {
+    id     = "expire-old-scans"
+    status = "Enabled"
+
+    filter {}
+
+    expiration {
+      days = var.history_retention_days
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+}
+
+data "aws_iam_policy_document" "history_tls_only" {
+  statement {
+    sid     = "DenyInsecureTransport"
+    effect  = "Deny"
+    actions = ["s3:*"]
+
+    resources = [
+      aws_s3_bucket.history.arn,
+      "${aws_s3_bucket.history.arn}/*",
+    ]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "history_tls_only" {
+  bucket = aws_s3_bucket.history.id
+  policy = data.aws_iam_policy_document.history_tls_only.json
+
+  depends_on = [aws_s3_bucket_public_access_block.history]
+}
+
 # --- Scanner Lambda ------------------------------------------------------------
 
 # Created explicitly so retention is bounded (otherwise logs are kept forever).
@@ -121,6 +203,13 @@ data "aws_iam_policy_document" "scanner" {
     ]
   }
 
+  # Write-only: the scanner can add scans, but cannot read, list or delete them.
+  statement {
+    sid       = "SaveScanHistory"
+    actions   = ["s3:PutObject"]
+    resources = ["${aws_s3_bucket.history.arn}/scans/*"]
+  }
+
   # The scanner may CREATE approval links for the emails it sends. It cannot read, claim
   # or change them, so it can never approve or act on anything itself.
   statement {
@@ -165,7 +254,7 @@ resource "aws_lambda_function" "scanner" {
   source_code_hash = data.archive_file.lambda.output_base64sha256
 
   timeout     = 60
-  memory_size = 128
+  memory_size = 256 # peaked at 109 MB before the S3 client was added
 
   environment {
     variables = {
@@ -174,6 +263,7 @@ resource "aws_lambda_function" "scanner" {
       SNAPSHOT_MIN_AGE_DAYS = tostring(var.snapshot_min_age_days)
       STOPPED_MIN_AGE_DAYS  = tostring(var.stopped_min_age_days)
       FINDINGS_TABLE        = aws_dynamodb_table.findings.name
+      HISTORY_BUCKET        = aws_s3_bucket.history.bucket
       DIGEST_WEEKDAY        = tostring(var.digest_weekday)
       APPROVALS_TABLE       = aws_dynamodb_table.approvals.name
       APPROVER_URL          = aws_lambda_function_url.approver.function_url
