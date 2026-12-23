@@ -16,6 +16,7 @@ def aws_env(monkeypatch):
     monkeypatch.setenv("AWS_REGION", REGION)
     monkeypatch.delenv("SNS_TOPIC_ARN", raising=False)
     monkeypatch.delenv("MIN_AGE_DAYS", raising=False)
+    monkeypatch.delenv("HISTORY_BUCKET", raising=False)
 
 
 @pytest.fixture

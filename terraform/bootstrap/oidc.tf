@@ -179,6 +179,13 @@ data "aws_iam_policy_document" "apply" {
     resources = ["${aws_s3_bucket.state.arn}/${local.app_name}/*"]
   }
 
+  # The scan history bucket only. The state bucket has a different prefix.
+  statement {
+    sid       = "ScanHistoryBucket"
+    actions   = ["s3:*"]
+    resources = ["arn:aws:s3:::${local.app_name}-scan-history-${local.account_id}"]
+  }
+
   statement {
     sid       = "Lambda"
     actions   = ["lambda:*"]

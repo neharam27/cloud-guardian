@@ -8,6 +8,11 @@ output "findings_table_name" {
   value       = aws_dynamodb_table.findings.name
 }
 
+output "history_bucket" {
+  description = "Bucket holding one JSON file per scan, read by the dashboard."
+  value       = aws_s3_bucket.history.bucket
+}
+
 output "approvals_table_name" {
   description = "DynamoDB table holding one-time clean-up approvals (hashed) and their outcomes."
   value       = aws_dynamodb_table.approvals.name

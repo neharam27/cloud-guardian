@@ -13,6 +13,8 @@ flowchart LR
   sched["EventBridge Scheduler<br/>daily 08:30 IST"] --> scanner["Lambda: scanner<br/>read-only"]
   scanner -->|"ec2:Describe* only"| ec2[("EC2 / EBS<br/>your account")]
   scanner <-->|"new, open, resolved"| findings[("DynamoDB<br/>findings history")]
+  scanner -->|"one file per scan"| scans[("S3<br/>scan history")]
+  scans -.->|"built on your laptop"| dash["Dashboard<br/>one HTML file"]
   scanner --> sns["SNS topic<br/>encrypted"]
   sns --> mail(["Email: only what changed,<br/>plus a weekly digest"])
 ```
@@ -47,7 +49,7 @@ If the history table itself fails, the scan falls back to emailing every finding
 
 ## Design
 
-- **Least privilege:** the scanner's role can call those read-only EC2 APIs, publish to one SNS topic, read and write one DynamoDB table (no delete, no scan), create (only create) approval links in a second table, and write its own logs. Nothing else.
+- **Least privilege:** the scanner's role can call those read-only EC2 APIs, publish to one SNS topic, read and write one DynamoDB table (no delete, no scan), add files to one S3 bucket (no read, no delete), create (only create) approval links in a second table, and write its own logs. Nothing else.
 - **Opt-out:** tag any resource `guardian:ignore=true` and it is never reported.
 - **Evidence on every finding:** the facts a human needs to judge it, plus the cost basis.
 - **Failure isolation:** if one scanner errors, the others still run and the email says which one failed (without leaking the error text).
@@ -248,7 +250,25 @@ flowchart LR
 
 `.gitattributes` forces Unix line endings on every machine, and the Lambda zip uses a fixed file mode, so the package checksum is the same on Windows and on the runner. If your first plan still shows the three Lambda functions as changed, that is the cause: apply it once through the pipeline.
 
-## Looking at the history
+## Dashboard
+
+A read-only page showing the latest findings, their evidence and the cost trend. It builds into one HTML file that opens straight from disk: no server, nothing public, and it loads nothing from the internet.
+
+```bash
+# Try it with made-up data (needs no AWS account)
+python dashboard/build_dashboard.py --sample --open
+
+# Your own scans (your AWS credentials need s3:ListBucket and s3:GetObject on the bucket)
+python dashboard/build_dashboard.py --bucket "$(terraform -chdir=terraform output -raw history_bucket)" --open
+```
+
+The scanner saves every scan, including empty ones, to `scans/YYYY/MM/DD/` in a private bucket, and the files are deleted after `history_retention_days` (default 365). The trend starts with the first scan after this was deployed. If a check failed, the scan is marked incomplete, because its lower total does not mean less waste.
+
+The page is a snapshot: run the command again after a new scan. Pages are written to `dashboard/dist/`, which git ignores. `dashboard.html` contains your resource IDs and tags, so keep it private; `sample.html` is safe to publish. Neither contains clean-up links.
+
+`terraform destroy` refuses to delete the bucket while it holds files, so empty it first if you no longer want the history.
+
+## Looking at the findings table
 
 ```bash
 aws dynamodb scan --table-name cloud-guardian-findings --region YOUR_REGION \
@@ -269,7 +289,7 @@ All services used here (Lambda, SNS, EventBridge Scheduler, S3, DynamoDB on-dema
 - [x] Long-stopped EC2 instances scanner
 - [ ] More scanners: idle RDS, untagged resources
 - [x] Findings history in DynamoDB, change-only emails, weekly digest
-- [ ] Simple dashboard
+- [x] Simple dashboard with a cost trend
 - [x] Approval-gated clean-up core for unattached EBS volumes: one-time expiring approvals, re-check before acting, backup before delete, dry-run by default
 - [x] Safety test suite for that core: refuses on `guardian:ignore`, expired or used approval, changed state, duplicate action, out-of-scope resource (each guard verified by breaking it on purpose)
 - [x] Connected: one-time links in the email, public confirmation page, separate executor, dry run by default
@@ -286,6 +306,7 @@ All services used here (Lambda, SNS, EventBridge Scheduler, S3, DynamoDB on-dema
 ```
 src/handler.py                     Lambda entry point, scanner orchestration, report formatting
 src/findings_store.py              Findings history (DynamoDB): new / still open / resolved
+src/history.py                     Saves a copy of every scan to S3 for the dashboard
 src/approver.py                    Public confirmation page for clean-up links (no EC2 permissions)
 src/cleanup_executor.py            Carries out one approved clean-up (the only function that can act)
 src/remediation/approvals.py       One-time, expiring approval tokens (DynamoDB, hashed)
@@ -297,6 +318,7 @@ src/scanners/eip_unassociated.py   Unassociated Elastic IPs
 src/scanners/snapshots_old.py      Old, unused snapshots
 src/scanners/ec2_stopped.py        Long-stopped EC2 instances and the disks they still bill for
 src/scanners/pricing.py            Cost estimation (approximate)
+dashboard/                         Builds the read-only dashboard page
 tests/                             pytest + moto (mocked AWS, no account needed)
 docs/screenshots/                  Screenshots used above (link, account id and email hidden)
 terraform/                         Main stack (cleanup.tf holds the clean-up pieces)
