@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/neharam27/cloud-guardian/actions/workflows/ci.yml/badge.svg)](https://github.com/neharam27/cloud-guardian/actions/workflows/ci.yml)
 
-**[Open the live dashboard demo](https://neharam27.github.io/cloud-guardian/)** (made-up sample data, no real account)
+[![Dashboard with sample data: estimated monthly waste by resource type, and a daily cost trend](docs/screenshots/dashboard.png)](https://neharam27.github.io/cloud-guardian/)
+
+**[Open the live, interactive demo](https://neharam27.github.io/cloud-guardian/)** (or click the picture). It uses made-up sample data, not a real account.
 
 A serverless AWS cost-governance tool. Every day it scans an account for forgotten, wasteful resources, estimates what each one costs per month, and emails a ranked report.
 
@@ -254,8 +256,6 @@ flowchart LR
 
 ## Dashboard
 
-[![Dashboard with sample data: estimated monthly waste by resource type, and a daily cost trend](docs/screenshots/dashboard.png)](https://neharam27.github.io/cloud-guardian/)
-
 A read-only page showing the latest findings, their evidence and the cost trend. It builds into one HTML file that opens straight from disk: no server, nothing public, and it loads nothing from the internet.
 
 ```bash
@@ -326,7 +326,7 @@ src/scanners/ec2_stopped.py        Long-stopped EC2 instances and the disks they
 src/scanners/pricing.py            Cost estimation (approximate)
 dashboard/                         Builds the read-only dashboard page
 tests/                             pytest + moto (mocked AWS, no account needed)
-docs/screenshots/                  Screenshots used above (link, account id and email hidden; the dashboard one is sample data)
+docs/screenshots/                  Screenshots used above (link, account id and email hidden; the dashboard one shows sample data)
 terraform/                         Main stack (cleanup.tf holds the clean-up pieces)
 terraform/bootstrap/               One-time state bucket, plus the OIDC provider and the two deploy roles (oidc.tf)
 .github/workflows/ci.yml           Lint, test, terraform validate, Checkov, gitleaks
