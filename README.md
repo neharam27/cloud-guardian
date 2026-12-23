@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/neharam27/cloud-guardian/actions/workflows/ci.yml/badge.svg)](https://github.com/neharam27/cloud-guardian/actions/workflows/ci.yml)
 
+[![Dashboard with sample data: estimated monthly waste by resource type, and a daily cost trend](docs/screenshots/dashboard.png)](https://neharam27.github.io/cloud-guardian/)
+
+**[Open the live, interactive demo](https://neharam27.github.io/cloud-guardian/)** (or click the picture). It uses made-up sample data, not a real account.
+
 A serverless AWS cost-governance tool. Every day it scans an account for forgotten, wasteful resources, estimates what each one costs per month, and emails a ranked report.
 
 **Status: working.** Four scanners (unattached EBS volumes, unassociated Elastic IPs, old snapshots, long-stopped EC2 instances). Scanning is read-only. The only thing that can change your account is an approval-gated clean-up of one unattached EBS volume, which stays in dry run (changes nothing) unless you set `cleanup_mode = "live"`. See Approval-gated clean-up below.
@@ -266,6 +270,8 @@ The scanner saves every scan, including empty ones, to `scans/YYYY/MM/DD/` in a 
 
 The page is a snapshot: run the command again after a new scan. Pages are written to `dashboard/dist/`, which git ignores. `dashboard.html` contains your resource IDs and tags, so keep it private; `sample.html` is safe to publish. Neither contains clean-up links.
 
+The [live demo](https://neharam27.github.io/cloud-guardian/) is the sample page, published by `.github/workflows/pages.yml`. That workflow has no AWS access, so real scans cannot end up on it.
+
 `terraform destroy` refuses to delete the bucket while it holds files, so empty it first if you no longer want the history.
 
 ## Looking at the findings table
@@ -320,11 +326,12 @@ src/scanners/ec2_stopped.py        Long-stopped EC2 instances and the disks they
 src/scanners/pricing.py            Cost estimation (approximate)
 dashboard/                         Builds the read-only dashboard page
 tests/                             pytest + moto (mocked AWS, no account needed)
-docs/screenshots/                  Screenshots used above (link, account id and email hidden)
+docs/screenshots/                  Screenshots used above (link, account id and email hidden; the dashboard one shows sample data)
 terraform/                         Main stack (cleanup.tf holds the clean-up pieces)
 terraform/bootstrap/               One-time state bucket, plus the OIDC provider and the two deploy roles (oidc.tf)
 .github/workflows/ci.yml           Lint, test, terraform validate, Checkov, gitleaks
 .github/workflows/deploy.yml       Plan on every change, apply after approval (OIDC, no stored keys)
+.github/workflows/pages.yml        Publishes the sample dashboard as the live demo (no AWS access)
 .github/scripts/                   Log hygiene (quiet.sh) and plan summary (plan-summary.sh)
 .github/checkov/                   Variable file so CI also scans the optional OIDC roles
 ```
