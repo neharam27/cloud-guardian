@@ -173,7 +173,7 @@ $('when').textContent = `${D.region} · last scan ${new Date(latest.started_at).
 const notice = text => $('notices').append(h('div', {class: 'notice', role: 'alert'}, text));
 if (failed.length) notice(`The latest scan is incomplete. These checks failed, so their findings are missing: ${failed.map(label).join(', ')}. See CloudWatch Logs.`);
 const staleDays = Math.floor((Date.now() - new Date(latest.started_at)) / 864e5);
-if (staleDays >= 2) notice(`The last scan shown is ${staleDays} days old. Rebuild this page. If it stays old, check that the daily scan is still running.`);
+if (staleDays >= 2 && !D.is_sample) notice(`The last scan shown is ${staleDays} days old. Rebuild this page. If it stays old, check that the daily scan is still running.`);
 
 $('headline').textContent = D.findings.length
   ? `${failed.length ? 'At least about' : 'About'} ${usd0(total)} a month looks wasted`
